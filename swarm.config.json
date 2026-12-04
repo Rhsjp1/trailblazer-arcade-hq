@@ -1,0 +1,137 @@
+{
+  "$schema": "https://rhs-ai-solutions.internal/schemas/swarm.config.v1.json",
+  "version": "1.0.0",
+  "project": {
+    "name": "trailblazer-arcade-hq",
+    "tier": 3,
+    "stack": [
+      "html5",
+      "css3",
+      "vanilla-js",
+      "pwa"
+    ],
+    "primaryHost": "github-pages"
+  },
+  "pillars": {
+    "agentWorkflow": true,
+    "inAppSwarm": false,
+    "dockerSwarm": false
+  },
+  "agents": [
+    {
+      "role": "orchestrator",
+      "description": "Decomposes tasks across parallel tracks, enforces Tier 3 static/PWA scope boundaries, reconciles Fan-In integration, and gates PR merges.",
+      "writeAccess": false,
+      "ownedPaths": []
+    },
+    {
+      "role": "curriculum-worker",
+      "description": "Owns the 30-game x 4-variation learning catalog data, age 7-8 phonics/tricky-word/arithmetic/story packs, and modular curriculum data files.",
+      "ownedPaths": [
+        "data/**",
+        "curriculum/**",
+        "js/curriculum/**",
+        "assets/curriculum/**"
+      ],
+      "readOnlyPaths": [
+        "index.html",
+        "trailblazer-arcade-hq.html",
+        "styles/**",
+        "js/engine/**",
+        "js/ui/**",
+        "tests/**",
+        "scripts/**",
+        "swarm.config.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "role": "ui-engine-worker",
+      "description": "Owns the Arcade HQ HTML shells, Daylight/Canopy tactile CSS theme, SVG avatar/gear shop, 4-variation game runtime engine, Passport UI, and PWA assets.",
+      "ownedPaths": [
+        "index.html",
+        "trailblazer-arcade-hq.html",
+        "styles/**",
+        "js/engine/**",
+        "js/ui/**",
+        "assets/icons/**",
+        "manifest.json",
+        "manifest.webmanifest",
+        "sw.js"
+      ],
+      "readOnlyPaths": [
+        "data/**",
+        "curriculum/**",
+        "js/curriculum/**",
+        "assets/curriculum/**",
+        "tests/**",
+        "scripts/**",
+        "swarm.config.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "role": "governance-worker",
+      "description": "Owns Swarm Mode repository contracts, Tier 3 GitHub Pages safety rules, contributor instructions, and CI workflow templates.",
+      "ownedPaths": [
+        "swarm.config.json",
+        "AGENTS.md",
+        "README.md",
+        ".github/**"
+      ],
+      "readOnlyPaths": [
+        "index.html",
+        "trailblazer-arcade-hq.html",
+        "data/**",
+        "curriculum/**",
+        "js/**",
+        "styles/**",
+        "assets/**",
+        "tests/**",
+        "scripts/**"
+      ]
+    },
+    {
+      "role": "verifier",
+      "description": "Owns automated verification scripts and regression tests; executes inline script syntax checks, 30-game x 4-variation catalog checks, and localStorage/Passport sync validation.",
+      "ownedPaths": [
+        "tests/**",
+        "scripts/**"
+      ],
+      "readOnlyPaths": [
+        "index.html",
+        "trailblazer-arcade-hq.html",
+        "data/**",
+        "curriculum/**",
+        "js/**",
+        "styles/**",
+        "assets/**",
+        "manifest.json",
+        "manifest.webmanifest",
+        "sw.js",
+        "swarm.config.json",
+        "AGENTS.md",
+        "README.md",
+        ".github/**"
+      ]
+    }
+  ],
+  "gates": {
+    "syntax": "node -e 'const fs=require(\"fs\"),cp=require(\"child_process\"),os=require(\"os\"),p=require(\"path\");for(const f of [\"index.html\",\"trailblazer-arcade-hq.html\"].filter(x=>fs.existsSync(x))){const h=fs.readFileSync(f,\"utf8\");const blocks=[...h.matchAll(/<script(?![^>]*\\bsrc=)([^>]*)>([\\s\\S]*?)<\\/script>/gi)].map(m=>({attrs:m[1],code:m[2]})).filter(x=>x.code.trim()&&!/\\btype\\s*=\\s*[\"\\x27](?!text\\/javascript|application\\/javascript|module)/i.test(x.attrs));if(!blocks.length)throw new Error(\"No inline JS found in \"+f);blocks.forEach((b,i)=>{const ext=/\\btype\\s*=\\s*[\"\\x27]module[\"\\x27]/i.test(b.attrs)?\"mjs\":\"js\";const tmp=p.join(os.tmpdir(),\"tb-\"+f.replace(/[^a-z0-9]/gi,\"_\")+\"-\"+i+\".\"+ext);fs.writeFileSync(tmp,b.code);try{cp.execFileSync(\"node\",[\"--check\",tmp],{stdio:\"inherit\"});}finally{fs.unlinkSync(tmp);}});console.log(\"Syntax OK:\",f,blocks.length+\" inline script(s)\");}for(const d of [\"data\",\"curriculum\",\"js\",\"scripts\",\"tests\"].filter(x=>fs.existsSync(x))){for(const rel of fs.readdirSync(d,{recursive:true})){const fp=p.join(d,String(rel));if(fs.statSync(fp).isFile()&&/\\.(js|mjs)$/.test(fp)){cp.execFileSync(\"node\",[\"--check\",fp],{stdio:\"inherit\"});console.log(\"Syntax OK:\",fp);}}}if(fs.existsSync(\"sw.js\")){cp.execFileSync(\"node\",[\"--check\",\"sw.js\"],{stdio:\"inherit\"});console.log(\"Syntax OK: sw.js\");}'",
+    "catalog-check": "node -e 'const fs=require(\"fs\"),path=require(\"path\"),vm=require(\"vm\");function extract(code){const out=[],re=/(?:export\\s+)?(?:const|let|var|(?:window|globalThis)\\.)\\s*([A-Za-z0-9_]*(?:GAME|CATALOG|ARCADE|CURRICULUM|WORLD|TRAILBLAZER)[A-Za-z0-9_]*)\\s*=\\s*([\\[{])/g;let m;while((m=re.exec(code))!==null){const open=m[2],close=open===\"[\"?\"]\":\"}\";let i=m.index+m[0].length-1,depth=0,q=null,esc=false,inL=false,inB=false;for(;i<code.length;i++){const c=code[i],n=code[i+1];if(inL){if(c===\"\\n\")inL=false;continue;}if(inB){if(c===\"*\"&&n===\"/\"){inB=false;i++;}continue;}if(q){if(esc){esc=false;continue;}if(c===\"\\\\\"){esc=true;continue;}if(c===q){q=null;}continue;}if(c===\"/\"&&n===\"/\"){inL=true;i++;continue;}if(c===\"/\"&&n===\"*\"){inB=true;i++;continue;}if(c===\"\\\"\"||c===\"\\x27\"||c===\"`\"){q=c;continue;}if(c===open)depth++;else if(c===close){depth--;if(depth===0){out.push({name:m[1],src:code.slice(m.index+m[0].length-1,i+1)});break;}}}}return out;}function evalLiteral(src){try{return vm.runInNewContext(\"(\"+src+\")\",{});}catch(e){if(e&&e.name===\"ReferenceError\"){const bag=new Proxy({},{get:(_,k)=>String(k)});const ctx=new Proxy({},{has:()=>true,get:(_,k)=>k in globalThis?globalThis[k]:bag});return vm.runInNewContext(\"(\"+src+\")\",ctx);}throw e;}}function toGames(v){if(Array.isArray(v))return v;if(v&&typeof v===\"object\"){if(Array.isArray(v.games))return v.games;if(Array.isArray(v.catalog))return v.catalog;const vals=Object.values(v);if(vals.some(x=>x&&typeof x===\"object\"&&(\"variations\" in x)))return vals;}return null;}function check(v,src){const games=toGames(v);if(!games||!games.length)return false;if(!games.some(g=>g&&typeof g===\"object\"&&(\"variations\" in g)))return false;if(games.length!==30)throw new Error(src+\": expected 30 games, found \"+games.length);const ids=new Set();for(const g of games){const id=g.id||g.slug||g.key||g.title||g.name;if(!id)throw new Error(src+\": game missing identifier\");if(ids.has(id))throw new Error(src+\": duplicate game id \"+id);ids.add(id);const vc=Array.isArray(g.variations)?g.variations.length:(g.variations&&typeof g.variations===\"object\"?Object.keys(g.variations).length:0);if(vc!==4)throw new Error(src+\": game \"+id+\" expected 4 variations, found \"+vc);}console.log(\"Catalog OK (\"+src+\"): 30 games x 4 variations\");return true;}let ok=false;try{for(const d of [\"data\",\"curriculum\",\"js/curriculum\"].filter(x=>fs.existsSync(x))){for(const rel of fs.readdirSync(d,{recursive:true})){const fp=path.join(d,String(rel));if(!fs.statSync(fp).isFile())continue;if(fp.endsWith(\".json\")){if(check(JSON.parse(fs.readFileSync(fp,\"utf8\")),fp))ok=true;}else if(/\\.(js|mjs)$/.test(fp)){for(const ex of extract(fs.readFileSync(fp,\"utf8\"))){try{if(check(evalLiteral(ex.src),fp+\"#\"+ex.name))ok=true;}catch(e){if(/expected|missing|duplicate/.test(e.message))throw e;}}}}}if(fs.existsSync(\"index.html\")){const h=fs.readFileSync(\"index.html\",\"utf8\");for(const m of h.matchAll(/<script(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)){for(const ex of extract(m[1])){try{if(check(evalLiteral(ex.src),\"index.html#\"+ex.name))ok=true;}catch(e){if(/expected|missing|duplicate/.test(e.message))throw e;}}}}if(!ok)throw new Error(\"Catalog check failed: no 30-game x 4-variation catalog found.\");}catch(e){console.error(e.message);process.exit(1);}'"
+  },
+  "safety": {
+    "protectedBranches": [
+      "main",
+      "master"
+    ],
+    "requirePullRequest": true,
+    "requireHumanApprovalFor": [
+      "production-deploy",
+      "github-pages-config-change",
+      "storage-schema-breaking-change",
+      "passport-format-breaking-change",
+      "public-sharing"
+    ]
+  }
+}
